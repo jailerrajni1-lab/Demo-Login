@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Visitor Register Demo</title>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#5b4bd6"><link rel="apple-touch-icon" href="icon-192.png">
-<meta name="claude:search" content="A demo digital visitor register replacing a watchman's log book. Visitors generate a PDF visitor pass, the watchman records out times, and the admin exports the log to Excel.">
+<meta name="claude:search" content="A demo digital visitor register replacing a security log book. Visitors generate a PDF visitor pass, security personnel record out times, and the admin exports the log to Excel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f4f5f2;--card:#fff;--fg:#1c2320;--mut:#5d6963;--ac:#176b4d;--on:#fff;--line:#cfd6d1;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
@@ -34,11 +34,13 @@ header b{border-radius:14px}.hero{padding:48px 0 22px}.hero h2{font-size:36px;le
 select{display:block;width:100%;padding:12px;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font:inherit}
 .tm{display:flex;gap:8px}.tm input,.tm select{width:110px}
 header{flex-wrap:wrap}video{display:block;width:100%;max-width:320px;border-radius:12px;margin:8px 0}video[hidden]{display:none}#pv{width:96px;height:96px}
+[hidden]{display:none!important}#msg{position:sticky;top:env(safe-area-inset-top,0px);z-index:1;background:var(--bg)}
+#ov{position:fixed;inset:0;background:#0006;z-index:2}#menu{position:fixed;top:0;bottom:0;left:0;width:250px;max-width:80%;z-index:3;display:flex;flex-direction:column;gap:8px;overflow:auto;background:var(--card);padding:calc(16px + env(safe-area-inset-top,0px)) 14px calc(16px + env(safe-area-inset-bottom,0px))}#menu button{margin:0;text-align:left}#mb{margin:0;padding:8px 14px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-</head><body><main><header><b aria-hidden="true">VR</b><div><h1>ABC</h1><small>Visitor Register</small></div><nav><button id="inst">Install App</button><button onclick="login('Watchman','watch123',watch)">Watchman Access</button><button onclick="login('Admin','admin123',admin)">Admin Access</button></nav></header><p id="msg"></p><div id="v"></div></main>
+</head><body><main><header><button id="mb" aria-label="Open menu" aria-expanded="false">&#9776;</button><b aria-hidden="true">VR</b><div><h1>ABC</h1><small>Visitor Register</small></div></header><div id="ov" hidden></div><aside id="menu" hidden><b>ABC</b><button id="ms">Security Personnel</button><button id="ma">Admin Access</button><button id="inst">Install App</button><button id="mr">Reset Data</button></aside><p id="msg"></p><div id="v"></div></main>
 <script>
 const $=s=>document.querySelector(s),v=$('#v'),say=t=>$('#msg').textContent=t;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -61,11 +63,11 @@ function login(n,pw,go){say('');v.innerHTML=`${back}<div class="card"><h2>${n} l
 function visitor(){say('');photo='';const t=new Date(),m=new Date();m.setFullYear(m.getFullYear()+10);
  const f=(l,id,a)=>`<label>${l} *<input id="${id}" required ${a||''}></label>`;
  v.innerHTML=`${back}<form class="card" id="f">${f('First name','fn','maxlength="50"')}${f('Second name','ln','maxlength="50"')}${f('Phone (+91, 10 digits)','ph','inputmode="numeric" pattern="[0-9]{10}" maxlength="10"')}${f('Designation','ds')}${f('Person to meet','pm')}${f('Purpose of visit','pu')}${f('Visit date','dt',`type="date" min="${day(t)}" max="${day(m)}" value="${day(t)}"`)}<label>Expected time *<span class="tm"><input id="tm" required inputmode="numeric" pattern="(0[1-9]|1[0-2]):[0-5][0-9]" maxlength="5" placeholder="hh:mm" title="Enter 2 digits for hour and 2 for minutes, like 09:30"><select id="ap" required aria-label="AM or PM"><option value="">AM/PM</option><option>AM</option><option>PM</option></select></span></label>
-<label>Photo *</label><button type="button" id="cam">Take photo</button><video id="vid" playsinline autoplay muted hidden></video><button type="button" id="snap" hidden>Capture</button><label>or attach a photo<input type="file" accept="image/*" class="ph"></label><label id="natl" hidden>Use the phone camera<input type="file" accept="image/*" capture="user" class="ph"></label><img id="pv" class="p" alt="" hidden><br><input type="hidden" name="from" value="${FROM}"><button>Generate Pass</button></form>`;
+<label>Photo *</label><button type="button" id="cam">Take photo</button><video id="vid" playsinline autoplay muted hidden></video><button type="button" id="snap" hidden>Capture</button><label>or attach a photo<input type="file" accept="image/*" class="ph"></label><img id="pv" class="p" alt="" hidden><br><input type="hidden" name="from" value="${FROM}"><button>Generate Pass</button></form>`;
  const keep=(el,w,h)=>{const c=document.createElement('canvas'),k=Math.min(1,480/Math.max(w,h));c.width=w*k;c.height=h*k;c.getContext('2d').drawImage(el,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.75);$('#pv').src=photo;$('#pv').hidden=false;say('Photo added')};
  v.querySelectorAll('.ph').forEach(i=>i.onchange=()=>{const file=i.files[0];if(!file)return;const im=new Image(),u=URL.createObjectURL(file);
   im.onload=()=>{keep(im,im.width,im.height);URL.revokeObjectURL(u)};im.onerror=()=>say('Could not read that image. Try a JPG or PNG.');im.src=u});
- $('#cam').onclick=async()=>{stopCam();const vid=$('#vid');try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});if(!vid.isConnected)return st.getTracks().forEach(x=>x.stop());stream=st;vid.srcObject=st;vid.hidden=false;$('#snap').hidden=false}catch(e){$('#natl').hidden=false;say('Live camera is blocked or unavailable. Allow camera access, or use the option below.')}};
+ $('#cam').onclick=async()=>{stopCam();const vid=$('#vid');try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});if(!vid.isConnected)return st.getTracks().forEach(x=>x.stop());stream=st;vid.srcObject=st;vid.hidden=false;$('#snap').hidden=false}catch(e){say('Camera is blocked or unavailable. Allow camera access, or attach a photo.')}};
  $('#snap').onclick=()=>{const vid=$('#vid');if(!vid.videoWidth)return say('Camera is still starting.');keep(vid,vid.videoWidth,vid.videoHeight);stopCam();vid.hidden=true;$('#snap').hidden=true};
  $('#f').onsubmit=e=>{e.preventDefault();const g=id=>$('#'+id).value.trim();
   if(['fn','ln','ds','pm','pu'].some(i=>!g(i)))return say('All fields are required.');
@@ -110,6 +112,12 @@ function admin(){v.innerHTML=`${back}<button onclick="exp('xlsx')">Download .xls
  $('#mk').onclick=()=>{const u=$('#url').value.trim();if(!u)return say('Paste a link first.');$('#qr').innerHTML='';new QRCode($('#qr'),{text:u,width:180,height:180})};
  const p=$('#purge');if(p)p.onclick=async()=>{if(await exp('xlsx')&&await exp('xls')){data=[];start=null;save();admin();say('Exported and deleted.')}}}
 v.addEventListener('input',e=>{const t=e.target;if(t.id!=='tm')return;const d=t.value.replace(/\D/g,'').slice(0,4),del=(e.inputType||'').startsWith('delete');t.value=d.length>2||(d.length===2&&!del)?d.slice(0,2)+':'+d.slice(2):d});
+const menu=o=>{$('#menu').hidden=$('#ov').hidden=!o;$('#mb').setAttribute('aria-expanded',o)};
+$('#mb').onclick=()=>menu(true);$('#ov').onclick=()=>menu(false);$('#menu').addEventListener('click',e=>{if(e.target.tagName==='BUTTON')menu(false)});
+$('#ms').onclick=()=>login('Security Personnel','watch123',watch);
+$('#ma').onclick=()=>login('Admin','admin123',admin);
+$('#mr').onclick=()=>login('Reset Data','admin123',()=>{v.innerHTML=`${back}<div class="card"><h2>Reset all data?</h2><p>This deletes every visitor record. The next pass will be No. 1.</p><button id="yes">Yes, reset</button></div>`;
+ $('#yes').onclick=()=>{data=[];start=null;const ok=save();home();if(ok)say('Data reset. The next pass will be No. 1.')}});
 new MutationObserver(()=>{if(stream&&!$('#vid'))stopCam()}).observe(v,{childList:true});
 let ev=null;const ib=$('#inst');
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)ib.hidden=true;
