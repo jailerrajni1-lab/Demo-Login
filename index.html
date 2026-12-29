@@ -33,14 +33,16 @@ header b{border-radius:14px}.hero{padding:48px 0 22px}.hero h2{font-size:36px;le
 .roles .card{text-align:center;align-items:center;border-top:1px solid var(--line);padding:32px 24px}.roles h3{font-size:22px}.roles button{padding:13px 36px}
 select{display:block;width:100%;padding:12px;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font:inherit}
 .tm{display:flex;gap:8px}.tm input,.tm select{width:110px}
+header{flex-wrap:wrap}video{display:block;width:100%;max-width:320px;border-radius:12px;margin:8px 0}video[hidden]{display:none}#pv{width:96px;height:96px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-</head><body><main><header><b aria-hidden="true">VR</b><div><h1>ABC</h1><small>Visitor Register</small></div><nav><button onclick="login('Watchman','watch123',watch)">Watchman Access</button><button onclick="login('Admin','admin123',admin)">Admin Access</button></nav></header><p id="msg"></p><div id="v"></div><p style="text-align:center"><button id="inst">Install App</button></p></main>
+</head><body><main><header><b aria-hidden="true">VR</b><div><h1>ABC</h1><small>Visitor Register</small></div><nav><button id="inst">Install App</button><button onclick="login('Watchman','watch123',watch)">Watchman Access</button><button onclick="login('Admin','admin123',admin)">Admin Access</button></nav></header><p id="msg"></p><div id="v"></div></main>
 <script>
 const $=s=>document.querySelector(s),v=$('#v'),say=t=>$('#msg').textContent=t;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let stream=null;const stopCam=()=>{stream?.getTracks().forEach(x=>x.stop());stream=null};
 let data=[],start=null,photo='';
 try{localStorage.removeItem('vr');localStorage.removeItem('vr2');const s=JSON.parse(localStorage.getItem('vr3')||'{}');data=s.data||[];start=s.start||null}catch(e){}
 const save=()=>{try{localStorage.setItem('vr3',JSON.stringify({data,start}));return true}catch(e){say('Storage is full or blocked: data will be lost on reload.');return false}};
@@ -54,14 +56,17 @@ function home(){say('');v.innerHTML=`<div class="hero"><h2>Welcome</h2></div><di
 <footer>Visitor details are recorded for security.</footer>`}
 const back='<button onclick="home()">Home</button>';
 function login(n,pw,go){say('');v.innerHTML=`${back}<div class="card"><h2>${n} login</h2><label>Password (demo: ${pw})<input id="pw" type="password"></label><button id="go">Log in</button></div>`;
+ $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#go').click()};
  $('#go').onclick=()=>$('#pw').value===pw?(say(''),go()):say('Wrong password')}
 function visitor(){say('');photo='';const t=new Date(),m=new Date();m.setFullYear(m.getFullYear()+10);
  const f=(l,id,a)=>`<label>${l} *<input id="${id}" required ${a||''}></label>`;
  v.innerHTML=`${back}<form class="card" id="f">${f('First name','fn','maxlength="50"')}${f('Second name','ln','maxlength="50"')}${f('Phone (+91, 10 digits)','ph','inputmode="numeric" pattern="[0-9]{10}" maxlength="10"')}${f('Designation','ds')}${f('Person to meet','pm')}${f('Purpose of visit','pu')}${f('Visit date','dt',`type="date" min="${day(t)}" max="${day(m)}" value="${day(t)}"`)}<label>Expected time *<span class="tm"><input id="tm" required inputmode="numeric" pattern="(0[1-9]|1[0-2]):[0-5][0-9]" maxlength="5" placeholder="hh:mm" title="Enter 2 digits for hour and 2 for minutes, like 09:30"><select id="ap" required aria-label="AM or PM"><option value="">AM/PM</option><option>AM</option><option>PM</option></select></span></label>
-<label>Take a photo<input type="file" accept="image/*" capture="user" class="ph"></label><label>or attach one *<input type="file" accept="image/*" class="ph"></label><img id="pv" class="p" alt="" hidden><br><input type="hidden" name="from" value="${FROM}"><button>Generate Pass</button></form>`;
- document.querySelectorAll('.ph').forEach(i=>i.onchange=()=>{const file=i.files[0];if(!file)return;const im=new Image(),u=URL.createObjectURL(file);
-  im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.7);$('#pv').src=photo;$('#pv').hidden=false};
-  im.onerror=()=>say('Could not read that image. Try a JPG or PNG.');im.src=u});
+<label>Photo *</label><button type="button" id="cam">Take photo</button><video id="vid" playsinline autoplay muted hidden></video><button type="button" id="snap" hidden>Capture</button><label>or attach a photo<input type="file" accept="image/*" class="ph"></label><label id="natl" hidden>Use the phone camera<input type="file" accept="image/*" capture="user" class="ph"></label><img id="pv" class="p" alt="" hidden><br><input type="hidden" name="from" value="${FROM}"><button>Generate Pass</button></form>`;
+ const keep=(el,w,h)=>{const c=document.createElement('canvas'),k=Math.min(1,480/Math.max(w,h));c.width=w*k;c.height=h*k;c.getContext('2d').drawImage(el,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.75);$('#pv').src=photo;$('#pv').hidden=false;say('Photo added')};
+ v.querySelectorAll('.ph').forEach(i=>i.onchange=()=>{const file=i.files[0];if(!file)return;const im=new Image(),u=URL.createObjectURL(file);
+  im.onload=()=>{keep(im,im.width,im.height);URL.revokeObjectURL(u)};im.onerror=()=>say('Could not read that image. Try a JPG or PNG.');im.src=u});
+ $('#cam').onclick=async()=>{stopCam();const vid=$('#vid');try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});if(!vid.isConnected)return st.getTracks().forEach(x=>x.stop());stream=st;vid.srcObject=st;vid.hidden=false;$('#snap').hidden=false}catch(e){$('#natl').hidden=false;say('Live camera is blocked or unavailable. Allow camera access, or use the option below.')}};
+ $('#snap').onclick=()=>{const vid=$('#vid');if(!vid.videoWidth)return say('Camera is still starting.');keep(vid,vid.videoWidth,vid.videoHeight);stopCam();vid.hidden=true;$('#snap').hidden=true};
  $('#f').onsubmit=e=>{e.preventDefault();const g=id=>$('#'+id).value.trim();
   if(['fn','ln','ds','pm','pu'].some(i=>!g(i)))return say('All fields are required.');
   if(!photo)return say('Please add a photo.');
@@ -87,9 +92,9 @@ async function draw(r,s){const[,bg,fg,ac,on]=ST[s],land=s==1,W=land?860:540,H=la
 async function pdf(r,s){const c=await draw(r,s),w=c.width/20,h=c.height/20,d=new jspdf.jsPDF({unit:'mm',format:[w,h],orientation:w>h?'l':'p'});d.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,w,h);
  give(`pass-${dmy(r.date)}-${r.no}.pdf`,d.output('blob'))}
 function done(r){const body=Object.entries(r).filter(([k])=>k!='photo'&&k!='out').map(([k,x])=>k+': '+(k=='date'?dmy(x):x)).join('\n');
- v.innerHTML=`${back}<div class="card"><h2>Pass No. ${r.no}</h2><img id="card" alt="Pass preview" style="display:block;max-width:min(100%,360px);margin:12px auto;border-radius:12px;box-shadow:0 8px 24px #0004"><button id="pd">Download PDF again</button><a id="ml" class="b" target="_blank" href="mailto:${TO}?subject=${encodeURIComponent('Visitor pass '+r.no)}&body=${encodeURIComponent('From: '+FROM+'\n'+body)}">Email admin (draft)</a></div>`;
+ v.innerHTML=`${back}<div class="card"><h2>Pass preview: No. ${r.no}</h2><img id="card" alt="Pass preview" style="display:block;max-width:min(100%,360px);margin:12px auto;border-radius:12px;box-shadow:0 8px 24px #0004"><button id="pd">Download PDF</button></div><div class="card"><a id="ml" class="b" target="_blank" href="mailto:${TO}?subject=${encodeURIComponent('Visitor pass '+r.no)}&body=${encodeURIComponent('From: '+FROM+'\n'+body)}">Send Email</a></div>`;
  draw(r,0).then(c=>$('#card').src=c.toDataURL());
- $('#pd').onclick=()=>pdf(r,0);$('#ml').click();pdf(r,0)}
+ $('#pd').onclick=()=>pdf(r,0);pdf(r,0);scrollTo(0,0)}
 const table=(h,rows)=>`<div class="card wrap"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.join('')||'<tr><td>No visitors yet</td></tr>'}</table></div>`;
 const img=r=>`<img class="p" src="${esc(r.photo)}" alt="Photo">`;
 function watch(){v.innerHTML=back+table(['Pass','Photo','Visitor','To meet','Expected','Actual In time','Out time'],data.map((r,i)=>`<tr><td>${r.no}</td><td>${img(r)}</td><td>${esc(r.first+' '+r.second)}</td><td>${esc(r.meet)}</td><td>${dmy(r.date)} ${r.time}</td><td><input type="time" data-i="${i}" data-k="in" value="${r.in||''}" aria-label="Actual in time"></td><td><input type="time" data-i="${i}" data-k="out" value="${r.out}" aria-label="Out time"></td></tr>`));
@@ -105,11 +110,12 @@ function admin(){v.innerHTML=`${back}<button onclick="exp('xlsx')">Download .xls
  $('#mk').onclick=()=>{const u=$('#url').value.trim();if(!u)return say('Paste a link first.');$('#qr').innerHTML='';new QRCode($('#qr'),{text:u,width:180,height:180})};
  const p=$('#purge');if(p)p.onclick=async()=>{if(await exp('xlsx')&&await exp('xls')){data=[];start=null;save();admin();say('Exported and deleted.')}}}
 v.addEventListener('input',e=>{const t=e.target;if(t.id!=='tm')return;const d=t.value.replace(/\D/g,'').slice(0,4),del=(e.inputType||'').startsWith('delete');t.value=d.length>2||(d.length===2&&!del)?d.slice(0,2)+':'+d.slice(2):d});
-home();
+new MutationObserver(()=>{if(stream&&!$('#vid'))stopCam()}).observe(v,{childList:true});
 let ev=null;const ib=$('#inst');
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)ib.hidden=true;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e});
 addEventListener('appinstalled',()=>ib.hidden=true);
-ib.onclick=async()=>{if(ev){ev.prompt();await ev.userChoice;ev=null}else say(/iphone|ipad/i.test(navigator.userAgent)?'On iPhone: tap Share, then Add to Home Screen.':'Open the browser menu and tap Install app or Add to Home screen.');scrollTo(0,0)};
+ib.onclick=async()=>{if(ev){ev.prompt();await ev.userChoice;ev=null}else say(/iphone|ipad/i.test(navigator.userAgent)?'On iPhone: tap Share, then Add to Home Screen.':'Install works on the hosted site: open the browser menu and tap Install app.');scrollTo(0,0)};
+home();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
